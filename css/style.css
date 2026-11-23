@@ -1,0 +1,165 @@
+/****************************************/
+/* GENERAL (╯°□°)╯︵◓
+/***************************************/
+
+/* CSS variables: define a colour once, reuse it everywhere with var(--name).
+   Change a colour here and it changes on the whole page. */
+:root {
+    --yellow: #fcd453;      /* card border and image border */
+    --red: #d04e31;         /* highlighted text (hp, etc.) */
+
+    /* One colour per Pokémon type. The names match the type names from the API,
+       so JavaScript can use the type name directly as a class name. */
+    --electric: #ffef88;
+    --grass: #aab767;
+    --fire: #f26641;
+    --water: #5178f3;
+    --normal: #A8A77A;      /* NOTE: --normal is defined twice. The LAST one below wins (pink). */
+    --fighting: #C22E28;
+    --flying: #A98FF3;
+    --poison: #A33EA1;
+    --ground: #E2BF65;
+    --rock: #B6A136;
+    --bug: #A6B91A;
+    --ghost: #735797;
+    --steel: #B7B7CE;
+    --psychic: #F95587;
+    --ice: #96D9D6;
+    --dragon: #6F35FC;
+    --dark: #705746;
+    --fairy: #D685AD;
+    --normal: #fbdbe4;      /* this one is the one that is actually used */
+}
+
+/* Reset: remove the browser's default spacing, and make width/height include padding and border.
+   Without box-sizing, a 400px box with padding would end up wider than 400px. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Full-screen battle background that is not repeated and always covers the page */
+body { background: url("../img/xybattle.png") no-repeat; background-size: cover; }
+
+/* Logo: never wider than 400px, shrinks on small screens.
+   display: block + margin auto = centered horizontally. */
+#pokemonlogo { max-width: 400px; width: 100%; display: block; margin: 50px auto; }
+
+/* The area that holds the cards: flex puts them side by side with space around them */
+#battlefield { display: flex; justify-content: space-around; }
+
+/* Type classes: JavaScript adds one of these to .pokemon (e.g. class="pokemon fire").
+   Each one only sets the background colour from the variables above. */
+.electric { background-color: var(--electric); }
+.grass    { background-color: var(--grass); }
+.fire     { background-color: var(--fire); }
+.water    { background-color: var(--water); }
+.fighting { background-color: var(--fighting); }
+.flying   { background-color: var(--flying); }
+.poison   { background-color: var(--poison); }
+.ground   { background-color: var(--ground); }
+.rock     { background-color: var(--rock); }
+.bug      { background-color: var(--bug); }
+.ghost    { background-color: var(--ghost); }
+.steel    { background-color: var(--steel); }
+.psychic  { background-color: var(--psychic); }
+.ice      { background-color: var(--ice); }
+.dragon   { background-color: var(--dragon); }
+.dark     { background-color: var(--dark); }
+.fairy    { background-color: var(--fairy); }
+.normal   { background-color: var(--normal); }
+
+/****************************************/
+/* POKE CARDS (◍ㅇᆽㅇ◍)
+/***************************************/
+
+/* The outer wrapper of one card. It holds the 4 hover spots AND the .pokemon card. */
+.pokecard {
+    width: 400px;
+    height: 550px;
+    border-radius: 10px;
+    margin: 10px;
+    filter: drop-shadow(5px 5px 10px #000000);  /* shadow that follows the shape of the card */
+    position: relative;                         /* so the hover spots can be positioned inside it */
+    transform: perspective(1600px);             /* gives the scene depth, needed for 3D tilting */
+    transform-style: preserve-3d;               /* children keep their own depth */
+    transition: all 0.4s ease;                  /* changes glide over 0.4s instead of snapping */
+    /* (position: relative was written twice in the original, once is enough) */
+}
+
+/* The 4 invisible hover spots. Each covers a quarter of the card (50% x 50%).
+   z-index 300 puts them on top so the mouse always touches them first. */
+.pokecard .hover { height: 50%; position: absolute; width: 50%; z-index: 300; }
+
+/* The visible card: yellow border, rounded corners, padding inside.
+   The background colour comes from the type class (fire, water, ...). */
+.pokemon {
+    padding: 15px;
+    border-radius: 20px;
+    transform: perspective(1600px);
+    transform-style: preserve-3d;
+    transition: all 0.4s ease;                  /* makes the tilt smooth */
+    position: relative;                         /* so the ::before shine can sit on top of it */
+    border: 15px solid var(--yellow);
+}
+
+/* ---------- the fun movement stuff ---------- */
+
+/* The "blank sticker": an invisible layer covering the whole card.
+   content: "" is the on-switch, without it the layer does not exist.
+   On hover it gets a white gradient (see below), which looks like shine. */
+.pokemon::before { content: ""; display: block; height: 100%; left: 0; position: absolute; top: 0; width: 100%; }
+
+/* Everything inside the card (name, image, info) floats 16px towards you
+   and is scaled to 90%. This depth is what makes the content move differently from the card. */
+.pokemon > div { transform: translateZ(16px) scale(0.9); transition: all 0.4s ease; }
+
+/* Place each hover spot in its corner of the .pokecard */
+.pokecard .tl { left: 0;  top: 0; }       /* top left */
+.pokecard .tr { right: 0; top: 0; }       /* top right */
+.pokecard .bl { left: 0;  bottom: 0; }    /* bottom left */
+.pokecard .br { right: 0; bottom: 0; }    /* bottom right */
+
+/* Tilt the card.
+   Read as: "when this corner is hovered, find the .pokemon that comes AFTER it and tilt it".
+   The ~ selector only looks forward, so the hover spots must come BEFORE .pokemon in the HTML.
+   rotateX tips the card forward/back, rotateY turns it left/right.
+   Positive or negative values flip the direction, so every corner leans differently. */
+.pokecard .tl:hover ~ .pokemon { transform: perspective(1600px) rotateX(-5deg) rotateY(5deg); }
+.pokecard .tr:hover ~ .pokemon { transform: perspective(1600px) rotateX(-5deg) rotateY(-5deg); }
+.pokecard .bl:hover ~ .pokemon { transform: perspective(1600px) rotateX(5deg) rotateY(5deg); }
+.pokecard .br:hover ~ .pokemon { transform: perspective(1600px) rotateX(5deg) rotateY(-5deg); }
+
+/* The shine: the blank sticker gets a faint white gradient that fades to nothing.
+   The angle changes per corner so the light seems to come from the hovered corner.
+   (:before with one colon is the old syntax, ::before is the modern one. Both work.) */
+.pokecard .tl:hover ~ .pokemon:before { background: linear-gradient(135deg,  rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 50%); }
+.pokecard .tr:hover ~ .pokemon:before { background: linear-gradient(-135deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 50%); }
+.pokecard .bl:hover ~ .pokemon:before { background: linear-gradient(45deg,   rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 50%); }
+.pokecard .br:hover ~ .pokemon:before { background: linear-gradient(-45deg,  rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 50%); }
+
+/* The content shifts a tiny bit on hover, while the card tilts.
+   This is the parallax effect that gives the 3D feeling. */
+.pokecard .tl:hover ~ .pokemon > div { transform: translate3d(-0.1px, -0.1px, 16px) scale(0.9); }
+.pokecard .tr:hover ~ .pokemon > div { transform: translate3d(0.1px, -0.1px, 16px) scale(0.9); }
+.pokecard .bl:hover ~ .pokemon > div { transform: translate3d(-0.1px, 0.1px, 16px) scale(0.9); }
+.pokecard .br:hover ~ .pokemon > div { transform: translate3d(0.1px, 0.1px, 16px) scale(0.9); }
+
+/* ---------- card content ---------- */
+
+/* NOTE: the JavaScript fills an h2, but this styles an h3. Make the HTML and CSS match. */
+.pokemon h3 { font-size: 15px; }
+
+/* Row with the basic info: first item on the left, last item on the right */
+.pokemon .basicinfo { display: flex; justify-content: space-between; }
+
+/* Highlighted values inside the info row */
+.pokemon .basicinfo span { color: var(--red); font-weight: bold; }
+
+/* The frame around the Pokémon picture: yellow border, shadow, see-through white background */
+.pokemon .img { border: 5px solid var(--yellow); filter: drop-shadow(5px 5px 10px #000000); background-color: rgb(255 255 252 / 25%); }
+
+/* The picture itself: fixed height, centered (display: block + margin auto) */
+.pokemon img { height: 200px; display: block; margin: 0 auto; }
+
+/****************************************/
+/* Some links
+   https://guiguilegui.wordpress.com/2016/05/23/pokemon-type-classifier-using-their-colors/
+/***************************************/
