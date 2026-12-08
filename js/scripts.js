@@ -1,7 +1,6 @@
 console.log("JS loaded")
 
 const url = "https://pokeapi.co/api/v2/pokemon"
-console.log("STEP 1 - base:", url)
 
 const fetchPokemonData = (pokemonId) => {
     const apiUrl = url + "/" + pokemonId
@@ -13,37 +12,63 @@ const fetchPokemonData = (pokemonId) => {
     })
 }
 
-const updatePokemonCard = (cardElement, pokemonData) => {
+const updateHealthBar = (fighterElement) => {
+    const maxHp = Number(fighterElement.dataset.maxHp)
+    const hp = Number(fighterElement.dataset.hp)
+    const percent = (hp / maxHp) * 100
+
+    const fill = fighterElement.querySelector(".healthfill")
+    fill.style.width = percent + "%"
+
+    fill.classList.remove("medium", "low")
+    if (percent <= 25) {
+        fill.classList.add("low")
+    } else if (percent <= 50) {
+        fill.classList.add("medium")
+    }
+
+    fighterElement.querySelector(".hptext").textContent = "HP " + hp + " / " + maxHp
+}
+
+const takeDamage = (fighterElement, damage) => {
+    const newHp = Math.max(0, Number(fighterElement.dataset.hp) - damage)
+    fighterElement.dataset.hp = newHp
+    updateHealthBar(fighterElement)
+}
+
+const updatePokemonCard = (fighterElement, pokemonData) => {
     const name = pokemonData.species.name
     const picture = pokemonData.sprites.front_default
     const type = pokemonData.types[0].type.name
+    const hp = pokemonData.stats[0].base_stat
 
-    cardElement.querySelector("h3").textContent = type
-    cardElement.querySelector("h2").textContent = name
-    cardElement.querySelector("img").src = picture
-    cardElement.querySelector("img").alt = name
-    cardElement.querySelector(".pokemon").className = "pokemon " + type
+    fighterElement.querySelector("h3").textContent = type
+    fighterElement.querySelector("h2").textContent = name
+    fighterElement.querySelector("img").src = picture
+    fighterElement.querySelector("img").alt = name
+    fighterElement.querySelector(".pokemon").className = "pokemon " + type
+
+    fighterElement.dataset.maxHp = hp
+    fighterElement.dataset.hp = hp
+    updateHealthBar(fighterElement)
 }
 
 const getRandomPokemonId = () => {
-    const randomPokemonId = Math.floor(Math.random() * 151) + 1
-    console.log("STEP 5 - random id:", randomPokemonId)
-    return randomPokemonId
+    return Math.floor(Math.random() * 151) + 1
 }
 
 const displayRandomPokemon = () => {
-    const cardElements = document.querySelectorAll(".pokecard")
+    const fighters = document.querySelectorAll(".fighter")
 
-    cardElements.forEach((cardElement) => {
+    fighters.forEach((fighterElement) => {
         const randomPokemonId = getRandomPokemonId()
 
         fetchPokemonData(randomPokemonId)
             .then((pokemonData) => {
-                console.log("STEP 6 - data arrived for id", randomPokemonId, pokemonData)
-                updatePokemonCard(cardElement, pokemonData)
+                updatePokemonCard(fighterElement, pokemonData)
             })
             .catch((error) => {
-                console.log("STEP 6 - something went wrong:", error.message)
+                console.log("Something went wrong:", error.message)
             })
     })
 }
