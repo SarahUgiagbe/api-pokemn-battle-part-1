@@ -1,17 +1,12 @@
-console.log("JS loaded")
-
 const url = "https://pokeapi.co/api/v2/pokemon"
 
-const fighters = Array.from(document.querySelectorAll(".fighter"))
+const fighters = document.querySelectorAll(".fighter")
 const message = document.querySelector("#message")
-const newBattleButton = document.querySelector("#newbattle")
+const newBattleBtn = document.querySelector("#newbattle")
 
-// game state
-let currentTurn = 0   // 0 = left Pokémon, 1 = right Pokémon
-let gameOver = true   // true while loading or after the battle ends
-let busy = false      // true while an attack is playing out
-
-// ---------- API ----------
+let turn = 0
+let gameOver = true
+let busy = false
 
 const fetchPokemonData = (pokemonId) => {
     const apiUrl = url + "/" + pokemonId
@@ -27,159 +22,144 @@ const getRandomPokemonId = () => {
     return Math.floor(Math.random() * 151) + 1
 }
 
-// ---------- cards and health ----------
-
-const getName = (fighterElement) => {
-    return fighterElement.querySelector("h2").textContent
-}
-
-const updateHealthBar = (fighterElement) => {
-    const maxHp = Number(fighterElement.dataset.maxHp)
-    const hp = Number(fighterElement.dataset.hp)
+const updateHealthBar = (fighter) => {
+    const maxHp = Number(fighter.dataset.maxHp)
+    const hp = Number(fighter.dataset.hp)
     const percent = (hp / maxHp) * 100
 
-    const fill = fighterElement.querySelector(".healthfill")
+    const fill = fighter.querySelector(".healthfill")
     fill.style.width = percent + "%"
-
     fill.classList.remove("medium", "low")
+
     if (percent <= 25) {
         fill.classList.add("low")
     } else if (percent <= 50) {
         fill.classList.add("medium")
     }
 
-    fighterElement.querySelector(".hptext").textContent = "HP " + hp + " / " + maxHp
+    fighter.querySelector(".hptext").textContent = "HP " + hp + " / " + maxHp
 }
 
-const takeDamage = (fighterElement, damage) => {
-    const newHp = Math.max(0, Number(fighterElement.dataset.hp) - damage)
-    fighterElement.dataset.hp = newHp
-    updateHealthBar(fighterElement)
+const takeDamage = (fighter, damage) => {
+    let newHp = Number(fighter.dataset.hp) - damage
+    if (newHp < 0) {
+        newHp = 0
+    }
+    fighter.dataset.hp = newHp
+    updateHealthBar(fighter)
 }
 
-const updatePokemonCard = (fighterElement, pokemonData) => {
+const updatePokemonCard = (fighter, pokemonData) => {
     const name = pokemonData.species.name
     const picture = pokemonData.sprites.front_default
     const type = pokemonData.types[0].type.name
 
-    fighterElement.querySelector("h3").textContent = type
-    fighterElement.querySelector("h2").textContent = name
-    fighterElement.querySelector("img").src = picture
-    fighterElement.querySelector("img").alt = name
-    fighterElement.querySelector(".pokemon").className = "pokemon " + type
+    fighter.querySelector("h3").textContent = type
+    fighter.querySelector("h2").textContent = name
+    fighter.querySelector("img").src = picture
+    fighter.querySelector("img").alt = name
+    fighter.querySelector(".pokemon").className = "pokemon " + type
 
-    // stats from the API: [0] = hp, [1] = attack, [2] = defense
-    fighterElement.dataset.maxHp = pokemonData.stats[0].base_stat
-    fighterElement.dataset.hp = pokemonData.stats[0].base_stat
-    fighterElement.dataset.attack = pokemonData.stats[1].base_stat
-    fighterElement.dataset.defense = pokemonData.stats[2].base_stat
+    // stats: 0 = hp, 1 = attack, 2 = defense
+    fighter.dataset.maxHp = pokemonData.stats[0].base_stat
+    fighter.dataset.hp = pokemonData.stats[0].base_stat
+    fighter.dataset.attack = pokemonData.stats[1].base_stat
+    fighter.dataset.defense = pokemonData.stats[2].base_stat
 
-    fighterElement.querySelector(".pokecard").classList.remove("fainted", "hit")
-    updateHealthBar(fighterElement)
+    fighter.querySelector(".pokecard").classList.remove("fainted", "hit")
+    updateHealthBar(fighter)
 }
 
-// ---------- turns ----------
-
-const setMessage = (text) => {
-    message.textContent = text
-}
-
-// Only the button of the Pokémon whose turn it is can be clicked
 const updateButtons = () => {
-    fighters.forEach((fighterElement, index) => {
-        const button = fighterElement.querySelector(".attackbtn")
-        button.disabled = gameOver || busy || index !== currentTurn
+    fighters.forEach((fighter, index) => {
+        const button = fighter.querySelector(".attackbtn")
+        button.disabled = gameOver || busy || index !== turn
     })
 }
 
-// Strong attack vs. weak defense = more damage, with some randomness
 const calculateDamage = (attacker, defender) => {
     const attack = Number(attacker.dataset.attack)
     const defense = Number(defender.dataset.defense)
-    const randomFactor = 0.85 + Math.random() * 0.3   // between 0.85 and 1.15
-    return Math.max(1, Math.round((attack / defense) * 20 * randomFactor))
+    const random = 0.85 + Math.random() * 0.3
+    const damage = Math.round((attack / defense) * 20 * random)
+    return Math.max(1, damage)
 }
 
-const attack = (attackerIndex) => {
-    // ignore clicks when it is not this Pokémon's turn
-    if (gameOver || busy || attackerIndex !== currentTurn) {
+const attack = (index) => {
+    if (gameOver || busy || index !== turn) {
         return
     }
 
     busy = true
     updateButtons()
 
-    const attacker = fighters[attackerIndex]
-    const defender = fighters[1 - attackerIndex]
+    const attacker = fighters[index]
+    const defender = fighters[1 - index]
     const damage = calculateDamage(attacker, defender)
+    const attackerName = attacker.querySelector("h2").textContent
+    const defenderName = defender.querySelector("h2").textContent
 
     takeDamage(defender, damage)
-    setMessage(getName(attacker) + " attacks for " + damage + " damage!")
+    message.textContent = attackerName + " attacks for " + damage + " damage!"
 
-    // shake the card that got hit
-    const defenderCard = defender.querySelector(".pokecard")
-    defenderCard.classList.remove("hit")
-    void defenderCard.offsetWidth   // lets the animation restart
-    defenderCard.classList.add("hit")
+    const card = defender.querySelector(".pokecard")
+    card.classList.remove("hit")
+    void card.offsetWidth
+    card.classList.add("hit")
 
-    // did the defender faint?
     if (Number(defender.dataset.hp) === 0) {
-        defenderCard.classList.add("fainted")
-        setMessage(getName(defender) + " fainted! " + getName(attacker) + " wins!")
+        card.classList.add("fainted")
+        message.textContent = defenderName + " fainted! " + attackerName + " wins!"
         gameOver = true
         busy = false
         updateButtons()
-        newBattleButton.style.display = "block"
+        newBattleBtn.style.display = "block"
         return
     }
 
-    // wait a moment, then give the turn to the other Pokémon
     setTimeout(() => {
-        currentTurn = 1 - currentTurn
+        turn = 1 - turn
         busy = false
-        setMessage(getName(fighters[currentTurn]) + "'s turn")
+        message.textContent = fighters[turn].querySelector("h2").textContent + "'s turn"
         updateButtons()
     }, 1000)
 }
 
-// ---------- start a battle ----------
-
 const startBattle = () => {
     gameOver = true
     busy = false
-    newBattleButton.style.display = "none"
-    setMessage("Loading...")
+    newBattleBtn.style.display = "none"
+    message.textContent = "Loading..."
     updateButtons()
 
-    const requests = fighters.map((fighterElement) => {
-        return fetchPokemonData(getRandomPokemonId()).then((pokemonData) => {
-            updatePokemonCard(fighterElement, pokemonData)
+    const requests = []
+    fighters.forEach((fighter) => {
+        const request = fetchPokemonData(getRandomPokemonId()).then((pokemonData) => {
+            updatePokemonCard(fighter, pokemonData)
         })
+        requests.push(request)
     })
 
-    // wait until BOTH Pokémon are loaded
     Promise.all(requests)
         .then(() => {
-            currentTurn = 0
+            turn = 0
             gameOver = false
-            setMessage(getName(fighters[currentTurn]) + "'s turn")
+            message.textContent = fighters[turn].querySelector("h2").textContent + "'s turn"
             updateButtons()
         })
         .catch((error) => {
-            console.log("Something went wrong:", error.message)
-            setMessage("Could not load the Pokémon. Try again.")
-            newBattleButton.style.display = "block"
+            console.log("something went wrong:", error.message)
+            message.textContent = "Could not load the Pokémon, try again"
+            newBattleBtn.style.display = "block"
         })
 }
 
-// ---------- buttons ----------
-
-fighters.forEach((fighterElement, index) => {
-    fighterElement.querySelector(".attackbtn").addEventListener("click", () => {
+fighters.forEach((fighter, index) => {
+    fighter.querySelector(".attackbtn").addEventListener("click", () => {
         attack(index)
     })
 })
 
-newBattleButton.addEventListener("click", startBattle)
+newBattleBtn.addEventListener("click", startBattle)
 
 startBattle()
